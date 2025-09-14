@@ -6,8 +6,10 @@ import { saveAs } from 'file-saver';
 import DynamicTable from '@/app/components/DynamicTable';
 import LoadingSpinner from '@/app/components/LoadingSpinner';
 import ModalForm from '@/app/components/ModalForm';
+import useTableKeyboard from '@/app/hooks/useTableKeyboard';
 
 export default function TablePage() {
+  const [activeRowIndex, setActiveRowIndex] = useState(0);
   const [tableData, setTableData] = useState({ columns: [], data: [] });
   const [isLoading, setIsLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -100,7 +102,6 @@ export default function TablePage() {
     setShowModal(true);
   };
 
-
   const handleExportToExcel = () => {
     const ws = XLSX.utils.json_to_sheet(tableData.data);
     const wb = XLSX.utils.book_new();
@@ -109,12 +110,30 @@ export default function TablePage() {
     saveAs(new Blob([wbout], { type: 'application/octet-stream' }), `${decodedTableName}.xlsx`);
   };
 
+  const actions = {
+    addRow: handleAddNewRow,
+    deleteRow: () => handleDeleteRow(tableData.data[activeRowIndex]?.id),
+    updateRow: (row) => handleEditRow(row),
+    specialQuery: () => console.log("Спец. запрос"),
+    saveResult: () => console.log("Сохранить результат"),
+    backupDB: () => console.log("Бэкап БД"),
+    exitApp: () => console.log("Выход"),
+  };
+
+  useTableKeyboard({
+    items: tableData.data,
+    activeIndex: activeRowIndex,
+    setActiveIndex: setActiveRowIndex,
+    actions,
+    isTableList: false
+  });
+
   if (isLoading) {
     return (
       <div className="p-4 min-h-screen text-zinc-100 flex items-center justify-center">
         <LoadingSpinner />
       </div>
-    )
+    );
   }
 
   return (
@@ -145,6 +164,7 @@ export default function TablePage() {
         tableName={decodedTableName}
         onEditRow={handleEditRow}
         onDeleteRow={handleDeleteRow}
+        activeRowIndex={activeRowIndex}
       />
 
       {showModal && (

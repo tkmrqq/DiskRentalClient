@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-export default function DynamicTable({ columns, data, tableName, onEditRow, onDeleteRow}) {
+export default function DynamicTable({ columns, data, tableName, onEditRow, onDeleteRow, activeRowIndex }) {
   return (
     <div className="bg-white rounded-lg shadow overflow-x-auto">
       <table className="min-w-full divide-y divide-gray-200">
@@ -21,7 +21,9 @@ export default function DynamicTable({ columns, data, tableName, onEditRow, onDe
         </thead>
         <tbody className="bg-zinc-900 divide-y divide-zinc-700">
           {data.map((row, index) => (
-            <tr key={index}>
+            <tr key={index}
+              className={index === activeRowIndex ? 'bg-zinc-800 text-white' : ''}
+            >
               {columns.map(column => (
                 <td
                   key={column}

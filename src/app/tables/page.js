@@ -5,8 +5,10 @@ import AddColumnForm from '@/app/components/AddColumnForm';
 import AddTableForm from '@/app/components/TableForm';
 import LoadingSpinner from '../components/LoadingSpinner';
 import Link from 'next/link';
+import useTableKeyboard from "@/app/hooks/useTableKeyboard";
 
 export default function TableManager() {
+  const [activeTableIndex, setActiveTableIndex] = useState(0);
   const [tables, setTables] = useState([]);
   const [expandedTable, setExpandedTable] = useState(null);
   const [editMode, setEditMode] = useState(null);
@@ -25,6 +27,25 @@ export default function TableManager() {
   });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  const actions = {
+    addRow: () => console.log("Добавить таблицу"),
+    deleteRow: () => console.log("Удалить таблицу"),
+    updateRow: () => console.log("Редактировать таблицу"),
+    specialQuery: () => console.log("Спец. запрос"),
+    saveResult: () => console.log("Сохранить результат"),
+    backupDB: () => console.log("Бэкап БД"),
+    exitApp: () => console.log("Выход")
+  };
+
+  useTableKeyboard({
+    items: tables,
+    activeIndex: activeTableIndex,
+    setActiveIndex: setActiveTableIndex,
+    actions,
+    isTableList: true
+  });
+
 
   const fetchTables = async () => {
     try {
@@ -141,9 +162,9 @@ export default function TableManager() {
         </div>
       ) : (
         <div className="space-y-6">
-          {tables.map(table => (
-            <div key={table.name} className="border rounded-lg overflow-hidden border-zinc-700 bg-zinc-800">
-              <div className="flex justify-between items-center p-4 bg-zinc-700">
+          {tables.map((table, idx) => (
+            <div key={table.name} className={`rounded-xl p-0.5 cursor-pointer ${idx === activeTableIndex ? 'bg-green-600 text-white' : ''}`}>
+              <div className="flex justify-between items-center p-4 bg-zinc-700 rounded-xl">
                 <Link href={`/tables/${encodeURIComponent(table.name)}`}>
                   <h2 className="font-semibold text-white hover:underline cursor-pointer">{table.name}</h2>
                 </Link>
