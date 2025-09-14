@@ -1,0 +1,245 @@
+'use client';
+import { useState, useEffect } from 'react';
+import TableView from '@/app/components/TableView';
+import AddColumnForm from '@/app/components/AddColumnForm';
+import AddTableForm from '@/app/components/TableForm';
+import LoadingSpinner from '../components/LoadingSpinner';
+import Link from 'next/link';
+
+export default function TableManager() {
+  const [tables, setTables] = useState([]);
+  const [expandedTable, setExpandedTable] = useState(null);
+  const [editMode, setEditMode] = useState(null);
+  const [showAddColumn, setShowAddColumn] = useState(null);
+  const [showAddTableForm, setShowAddTableForm] = useState(false);
+  const [editColumn, setEditColumn] = useState({
+    oldName: '',
+    newName: '',
+    newType: ''
+  });
+  const [newColumn, setNewColumn] = useState({
+    name: '',
+    type: 'VARCHAR',
+    isNullable: true,
+    defaultValue: ''
+  });
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const fetchTables = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      const response = await fetch('/api/tables');
+      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+      const data = await response.json();
+      setTables(data);
+    } catch (err) {
+      console.error('Ошибка загрузки:', err);
+      setError(err.message);
+      setTables([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleTableAction = async (method, url, body = null) => {
+    try {
+      const options = {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        ...(body && { body: JSON.stringify(body) })
+      };
+
+      const response = await fetch(url, options);
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Ошибка сервера');
+      }
+
+      return await response.json();
+    } catch (err) {
+      console.error('Ошибка:', err);
+      setError(err.message);
+      throw err;
+    }
+  };
+
+  // Обработчики действий
+  const handleAddTable = async (tableData) => {
+    await handleTableAction('POST', '/api/tables', tableData);
+    await fetchTables();
+  };
+
+  const handleDeleteTable = async (tableName) => {
+    if (!confirm(`Удалить таблицу ${tableName}?`)) return;
+    await handleTableAction('DELETE', `/api/tables/${encodeURIComponent(tableName)}`);
+    await fetchTables();
+  };
+
+  const handleColumnAction = async (tableName, columnName, method, data = {}) => {
+    await handleTableAction(
+      method,
+      `/api/tables/${encodeURIComponent(tableName)}/columns/${encodeURIComponent(columnName)}`,
+      data
+    );
+    await fetchTables();
+  };
+
+  useEffect(() => {
+    fetchTables();
+  }, []);
+
+  if (isLoading) {
+    return (
+      <div className="p-4 bg-zinc-900 min-h-screen text-zinc-100 flex items-center justify-center">
+        <LoadingSpinner />
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-4 bg-zinc-900 min-h-screen text-zinc-100">
+      <h1 className="text-2xl font-bold mb-6 text-white">Управление таблицами</h1>
+
+      <button
+        onClick={() => setShowAddTableForm(!showAddTableForm)}
+        className="mb-4 bg-green-500 text-white px-4 py-2 rounded"
+      >
+        {showAddTableForm ? 'Скрыть форму' : 'Добавить таблицу'}
+      </button>
+
+      {showAddTableForm && (
+        <div className="mb-6 p-4 bg-zinc-800 rounded-lg">
+          <AddTableForm
+            onSubmit={handleAddTable}
+            onCancel={() => setShowAddTableForm(false)}
+          />
+        </div>
+      )}
+
+      {error && (
+        <div className="bg-red-900/50 border border-red-700 p-4 rounded-lg mb-4">
+          <div className="flex justify-between items-center">
+            <span>{error}</span>
+            <button onClick={() => setError(null)} className="text-red-300">×</button>
+          </div>
+        </div>
+      )}
+
+      {tables.length === 0 ? (
+        <div className="text-zinc-400 p-4 bg-zinc-800 rounded-lg">
+          Нет доступных таблиц
+          <button
+            onClick={fetchTables}
+            className="mt-2 block bg-blue-600 text-white px-4 py-1 rounded"
+          >
+            Обновить
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {tables.map(table => (
+            <div key={table.name} className="border rounded-lg overflow-hidden border-zinc-700 bg-zinc-800">
+              <div className="flex justify-between items-center p-4 bg-zinc-700">
+                <Link href={`/tables/${encodeURIComponent(table.name)}`}>
+                  <h2 className="font-semibold text-white hover:underline cursor-pointer">{table.name}</h2>
+                </Link>
+                <div className="space-x-4">
+                  <button
+                    onClick={() => setExpandedTable(expandedTable === table.name ? null : table.name)}
+                    className="text-blue-400 hover:text-blue-300"
+                  >
+                    {expandedTable === table.name ? 'Скрыть' : 'Показать'}
+                  </button>
+                  <button
+                    onClick={() => setShowAddColumn(showAddColumn === table.name ? null : table.name)}
+                    className="text-green-400 hover:text-green-300"
+                  >
+                    {showAddColumn === table.name ? 'Отмена' : 'Добавить поле'}
+                  </button>
+                  <button
+                    onClick={() => handleDeleteTable(table.name)}
+                    className="text-red-400 hover:text-red-300"
+                  >
+                    Удалить
+                  </button>
+                </div>
+              </div>
+
+              {expandedTable === table.name && (
+                <div className="p-4 bg-zinc-800">
+                  <TableView
+                    table={table}
+                    onEdit={(column) => {
+                      setEditMode(column.column);
+                      setEditColumn({
+                        oldName: column.column,
+                        newName: column.column,
+                        newType: column.type
+                      });
+                    }}
+                    onDelete={(columnName) =>
+                      handleColumnAction(table.name, columnName, 'DELETE')
+                    }
+                  />
+
+                  {showAddColumn === table.name && (
+                    <AddColumnForm
+                      onSubmit={(data) =>
+                        handleColumnAction(table.name, data.name, 'POST', data)
+                      }
+                      onCancel={() => setShowAddColumn(null)}
+                    />
+                  )}
+
+                  {editMode && (
+                    <div className="mt-4 p-4 bg-zinc-700 rounded-lg">
+                      <h3 className="text-white mb-2">Редактирование столбца</h3>
+                      <input
+                        type="text"
+                        value={editColumn.newName}
+                        onChange={(e) => setEditColumn({ ...editColumn, newName: e.target.value })}
+                        className="bg-zinc-800 text-white p-2 rounded mb-2"
+                      />
+                      <select
+                        value={editColumn.newType}
+                        onChange={(e) => setEditColumn({ ...editColumn, newType: e.target.value })}
+                        className="bg-zinc-800 text-white p-2 rounded mb-2"
+                      >
+                        <option value="VARCHAR">VARCHAR</option>
+                        <option value="INTEGER">INTEGER</option>
+                        <option value="DATE">DATE</option>
+                      </select>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => handleColumnAction(
+                            table.name,
+                            editColumn.oldName,
+                            'PUT',
+                            { newName: editColumn.newName, newType: editColumn.newType }
+                          )}
+                          className="bg-blue-500 text-white px-4 py-2 rounded"
+                        >
+                          Сохранить
+                        </button>
+                        <button
+                          onClick={() => setEditMode(null)}
+                          className="bg-gray-500 text-white px-4 py-2 rounded"
+                        >
+                          Отмена
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
