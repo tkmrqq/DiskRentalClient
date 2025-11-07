@@ -3,6 +3,8 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
+import { useAuth } from '@/app/hooks/useAuth';
+import { apiClient } from '@/app/utils/api';
 
 export default function TablesDropdown() {
     const [open, setOpen] = useState(false);
@@ -14,7 +16,7 @@ export default function TablesDropdown() {
         async function fetchTables() {
             try {
                 const res = await fetch("/api/tables");
-                const data = await res.json();
+                const data = await apiClient.get('/tables');
                 setTables(data.map((t) => t.name)); // достаем только name
             } catch (err) {
                 console.error("Ошибка загрузки таблиц:", err);
